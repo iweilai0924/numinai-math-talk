@@ -211,10 +211,10 @@
   // Keyboard
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && overviewOn()) { e.preventDefault(); toggleOverview(false); return; }
-    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown' || e.key === 'ArrowDown') {   /* ArrowDown／ArrowUp：部分簡報筆送上下鍵（國中數學 v3 補丁） */
       e.preventDefault();
       next();
-    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || e.key === 'ArrowUp') {
       e.preventDefault();
       prev();
     } else if (e.key === 'Home') {
@@ -711,7 +711,7 @@
   function navBlocked() { return document.documentElement.classList.contains('plan-on') || document.body.classList.contains('overview-on') || document.querySelector('#overview.is-on, .overview.is-on, body.overview'); }
   document.addEventListener('keydown', function (e) {
     if (on) return;                                                   // 編輯模式不攔
-    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown' || e.key === 'ArrowDown') {   /* ArrowDown／ArrowUp：部分簡報筆送上下鍵（國中數學 v3 補丁） */
       var s = activeSlide(); if (s && pendingIn(s).length && reveal(s)) { e.preventDefault(); e.stopPropagation(); }
     }
   }, true);
@@ -831,7 +831,7 @@
     var tag = root.querySelector('#deck-edits');
     if (!tag) { tag = document.createElement('script'); tag.id = 'deck-edits'; tag.type = 'application/json'; }
     // deck-edits 必須排在載入 presenter.js 的 <script> 之前：presenter.js 一載入就讀它，排在後面＝重開檔時還沒解析到，修改只剩 localStorage 撐著
-    var loader = Array.from(root.querySelectorAll('script[src]')).filter(function (s) { return /(^|\/)presenter\.js([?#].*)?$/.test(s.getAttribute('src') || ''); })[0];
+    var loader = Array.from(root.querySelectorAll('script[src]')).filter(function (s) { return /(^|\/)presenter(_v3)?\.js([?#].*)?$/.test(s.getAttribute('src') || ''); })[0];
     if (loader && loader.parentNode) loader.parentNode.insertBefore(tag, loader);
     else if (!tag.parentNode) root.querySelector('body').appendChild(tag);
     var payload = { deck: document.title, saved: new Date().toISOString(), rev: embRev, edits: edits };
@@ -994,9 +994,9 @@
   document.addEventListener('keydown', function (e) {
     if (editing() || e.altKey || e.ctrlKey || e.metaKey) return;
     var s = active(); if (!s) return;
-    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown' || e.key === 'ArrowDown') {   /* ArrowDown／ArrowUp：部分簡報筆送上下鍵（國中數學 v3 補丁） */
       if (forward(s)) { e.preventDefault(); e.stopImmediatePropagation(); }
-    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || e.key === 'ArrowUp') {
       if (back(s)) { e.preventDefault(); e.stopImmediatePropagation(); }
     }
   }, true);
