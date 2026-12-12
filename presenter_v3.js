@@ -831,7 +831,7 @@
     var tag = root.querySelector('#deck-edits');
     if (!tag) { tag = document.createElement('script'); tag.id = 'deck-edits'; tag.type = 'application/json'; }
     // deck-edits 必須排在載入 presenter.js 的 <script> 之前：presenter.js 一載入就讀它，排在後面＝重開檔時還沒解析到，修改只剩 localStorage 撐著
-    var loader = Array.from(root.querySelectorAll('script[src]')).filter(function (s) { return /(^|\/)presenter(_v3)?\.js([?#].*)?$/.test(s.getAttribute('src') || ''); })[0];
+    var loader = Array.from(root.querySelectorAll('script[src]')).filter(function (s) { return /(^|\/)presenter[\w.-]*\.js([?#].*)?$/.test(s.getAttribute('src') || ''); })[0];
     if (loader && loader.parentNode) loader.parentNode.insertBefore(tag, loader);
     else if (!tag.parentNode) root.querySelector('body').appendChild(tag);
     var payload = { deck: document.title, saved: new Date().toISOString(), rev: embRev, edits: edits };
@@ -1013,5 +1013,17 @@
       var left = muts.some(function (m) { return /(^|\s)active(\s|$)/.test(m.oldValue || '') && !s.classList.contains('active'); });
       if (left) setTimeout(function () { if (!s.classList.contains('active')) reset(s); }, 450);
     }).observe(s, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+  });
+})();
+
+/* 簡報筆：點過嵌入影片後焦點回到簡報（patch_clicker.py） */
+(function () {
+  window.addEventListener('blur', function () {
+    setTimeout(function () {
+      var a = document.activeElement;
+      if (a && a.tagName === 'IFRAME' && /youtube|youtu\.be|vimeo|player/i.test(a.getAttribute('src') || '')) {
+        a.blur(); window.focus();
+      }
+    }, 0);
   });
 })();
