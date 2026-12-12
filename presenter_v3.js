@@ -7,6 +7,10 @@
  *   列印（出 PDF）時規劃層自動隱藏（見 base.css @media print）。
  * 總覽模式（按 O）：全部頁面縮圖格狀排列，點哪頁跳哪頁；Esc 或再按 O 關閉。
  * 安全線（按 g）：切換 .slide-frame 安全框紅虛線（驗收內容有無爆框）。
+ * 隱藏頁（按 H）：把目前這一頁設成隱藏／取消隱藏。隱藏頁在播放時（→ ← 空白 點擊 滑動 Home End）會跳過；
+ *   總覽（O）裡仍看得到（變淡、左上角標「隱藏中」），可以點進去，也可以直接按每格左上角的按鈕切換。
+ *   狀態寫在該頁 <section> 的 data-hidden 屬性：用本機伺服器（開啟簡報.command）開的會立刻寫回 html 檔，
+ *   直接開檔案時先記在這台電腦，按 E →「儲存」才寫回檔案。列印／出 PDF 時隱藏頁不印。
  * 動態開關（按 M）：一鍵關掉／打開所有進場動畫（在 <html> 加 .no-motion）。
  *   設定記在 localStorage，同一台電腦下次開任何一份簡報都沿用。
  *   若系統開了「減少動態效果」，預設就是關閉。
@@ -55,7 +59,43 @@
   function updateHint() {
     hint.textContent = planOn()
       ? '規劃模式 · 按 P 收起'
-      : '簡報模式 · P 規劃 · O 總覽 · g 安全線 · M 動態：' + (motionOff() ? '關' : '開') + ' · E 編輯';
+      : '簡報模式 · P 規劃 · O 總覽 · H 隱藏這頁 · g 安全線 · M 動態：' + (motionOff() ? '關' : '開') + ' · E 編輯';
+  }
+
+  // ── 隱藏頁（按 H）──
+  const HIDE_KEY = 'deck-hidden:' + location.pathname;
+  const buildStamp = (document.querySelector('meta[name="deck-build"]') || {}).content || '';
+  function isHidden(i) { return !!slides[i] && slides[i].hasAttribute('data-hidden'); }
+  function hiddenList() { return slides.map(function (s, i) { return isHidden(i) ? i + 1 : 0; }).filter(Boolean); }
+  // 從 from 往 dir（+1／-1）找下一張沒隱藏的頁；找不到回 -1
+  function stepFrom(from, dir) { let i = from + dir; while (i >= 0 && i < slides.length && isHidden(i)) i += dir; return (i >= 0 && i < slides.length) ? i : -1; }
+  let flashTimer = null;
+  function flashHint(text) {
+    hint.textContent = text; hint.classList.remove('mode-hint--hide');
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(function () { updateHint(); hint.classList.add('mode-hint--hide'); }, 2800);
+  }
+  function updateProgress() {
+    progress.textContent = `${current + 1} / ${slides.length}` + (isHidden(current) ? ' · 隱藏頁' : '');
+    progress.classList.toggle('progress--hidden', isHidden(current));
+  }
+  function storeHidden() { try { localStorage.setItem(HIDE_KEY, JSON.stringify({ build: buildStamp, n: slides.length, hidden: hiddenList() })); } catch (e) {} }
+  function pushHidden(i, on) {
+    storeHidden();
+    if (location.protocol !== 'http:' && location.protocol !== 'https:') return;      // 直接開檔案：只記在這台電腦，按 E →「儲存」才寫回
+    const fname = decodeURIComponent(location.pathname.replace(/^\/+/, ''));
+    const later = '隱藏狀態先記在這台電腦；按 E →「儲存」可寫回檔案';
+    fetch('/__hide?file=' + encodeURIComponent(fname), { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ index: i + 1, hidden: on, build: buildStamp, total: slides.length }) })
+      .then(function (r) { return r.json().catch(function () { return null; }).then(function (d) { if (!(r.ok && d && d.ok)) flashHint((d && d.stale && d.error) || later); }); })
+      .catch(function () { flashHint(later); });
+  }
+  function setHidden(i, on) {
+    slides[i].toggleAttribute('data-hidden', on);
+    updateProgress();
+    flashHint('第 ' + (i + 1) + ' 頁' + (on ? '已隱藏：播放時會跳過（再按 H 取消）' : '取消隱藏'));
+    pushHidden(i, on);
+    if (overviewOn()) { const y = overview.scrollTop; buildOverview(); overview.scrollTop = y; }
   }
 
   function updatePlan() {
@@ -71,7 +111,7 @@
     current = index;
     slides[current].classList.add('active');
     syncLetterbox(slides[current]);
-    progress.textContent = `${current + 1} / ${slides.length}`;
+    updateProgress();
     window.location.hash = current + 1;
     updatePlan();
     if (planOn()) window.scrollTo(0, 0);   // 換頁時回到投影片頂端
@@ -84,6 +124,7 @@
     if (bleed) { applyBleed(slide, bleed); return; }
     var bg = (slide && slide.style && slide.style.background) || '';
     if (!bg) { try { bg = getComputedStyle(slide).backgroundColor; } catch (e) { bg = ''; } }
+    if (!bg || bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent') { try { bg = getComputedStyle(slide.parentNode).backgroundColor; } catch (e) { bg = ''; } }   // 國中數學 v3 補丁：頁面沒設底色＝透出 .deck 的米白（bg-tint），上下留白跟著用米白
     if (!bg || bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent') bg = '#FFFFFF';
     document.body.style.background = bg;
     document.documentElement.style.background = bg;
@@ -102,8 +143,8 @@
     document.documentElement.style.background = bg;
   }
   window.addEventListener('resize', function () { var a = document.querySelector('.deck > .slide.active'); if (a) syncLetterbox(a); });
-  function next() { show(current + 1); }
-  function prev() { show(current - 1); }
+  function next() { const i = stepFrom(current, 1); if (i >= 0) show(i); }      // 跳過隱藏頁
+  function prev() { const i = stepFrom(current, -1); if (i >= 0) show(i); }
 
   function togglePlan() {
     const on = !planOn();
@@ -136,6 +177,17 @@
       clone.classList.remove('active');   // 縮圖不可帶 active，否則觸發 body:has() 底色延伸、卡住整頁底色
       clone.style.cssText += ';opacity:1;pointer-events:none;transition:none;';
       stage.appendChild(clone);
+      // 隱藏頁：縮圖變淡；每格左上角有按鈕可以直接切換（沒隱藏的頁，滑鼠移上去才出現「隱藏」）
+      const hid = isHidden(i);
+      if (hid) { stage.style.opacity = '.32'; stage.style.filter = 'grayscale(.5)'; }
+      const hb = document.createElement('button');
+      hb.type = 'button';
+      hb.textContent = hid ? '隱藏中 · 點此顯示' : '隱藏';
+      hb.style.cssText = 'position:absolute;left:.4vw;top:.35vw;z-index:6;font:700 .85vw "Noto Sans TC",sans-serif;border:0;border-radius:.3vw;padding:.2vw .6vw;cursor:pointer;transition:opacity .15s;'
+        + (hid ? 'background:#E8FF3A;color:#1a1a1a;opacity:1;' : 'background:rgba(0,0,0,.62);color:#fff;opacity:0;');
+      hb.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); setHidden(i, !isHidden(i)); });
+      if (!hid) { cell.addEventListener('mouseenter', function () { hb.style.opacity = '1'; }); cell.addEventListener('mouseleave', function () { hb.style.opacity = '0'; }); }
+      cell.appendChild(hb);
       const tag = document.createElement('div');
       tag.textContent = i + 1;
       tag.style.cssText = 'position:absolute;right:.4vw;bottom:.3vw;z-index:5;font:700 .9vw "Noto Sans TC",sans-serif;color:#fff;background:rgba(0,75,36,.85);border-radius:.3vw;padding:.05vw .45vw;';
@@ -167,10 +219,14 @@
       prev();
     } else if (e.key === 'Home') {
       e.preventDefault();
-      show(0);
+      show(Math.max(0, stepFrom(-1, 1)));                 // 第一張沒隱藏的頁
     } else if (e.key === 'End') {
       e.preventDefault();
-      show(slides.length - 1);
+      const last = stepFrom(slides.length, -1); show(last >= 0 ? last : slides.length - 1);
+    } else if ((e.key === 'h' || e.key === 'H') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (e.target && e.target.closest && e.target.closest('input, textarea, [contenteditable="true"]')) return;   // 正在打字不算
+      e.preventDefault();
+      setHidden(current, !isHidden(current));             // 隱藏／取消隱藏目前這頁
     } else if (e.key === 'p' || e.key === 'P') {
       e.preventDefault();
       togglePlan();
@@ -210,9 +266,16 @@
   const prefersReduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   document.documentElement.classList.toggle('no-motion', motionStored ? motionStored === 'off' : !!prefersReduce);
 
-  // Init: check hash or start at slide 1
+  // Init: 這台電腦記著的隱藏狀態（同一次 build 才套用；檔案被重建過就作廢，以檔案為準）
+  try {
+    const hs = JSON.parse(localStorage.getItem(HIDE_KEY) || 'null');
+    if (hs && hs.build === buildStamp && hs.n === slides.length && Array.isArray(hs.hidden)) slides.forEach(function (s, i) { s.toggleAttribute('data-hidden', hs.hidden.indexOf(i + 1) >= 0); });
+    else if (hs) localStorage.removeItem(HIDE_KEY);
+  } catch (e) {}
+
+  // Init: check hash or start at slide 1（沒指定頁碼時從第一張沒隱藏的頁開始；網址指定的頁就算隱藏也照開）
   const hash = parseInt(window.location.hash.slice(1), 10);
-  show(hash > 0 && hash <= slides.length ? hash - 1 : 0);
+  show(hash > 0 && hash <= slides.length ? hash - 1 : Math.max(0, stepFrom(-1, 1)));
   updatePlan();
   updateHint();
 })();
@@ -877,5 +940,78 @@
   });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'e' || e.key === 'E') { e.preventDefault(); setEdit(!on); }
+  });
+})();
+
+/* ── 按一下逐步（.stepclick）導覽與重設（老師 2026-10-14）──
+   1. 回到一頁時，這頁的逐步互動全部重設，可以重新按（離開後就重設）。
+   2. → ／空白鍵／PageDown／點右邊：這頁還有沒出來的步驟時，先出下一步，全部出完才翻頁。
+   3. ← ／PageUp／點左邊：這頁已經出過步驟時，先退回上一步，退到最前面才回上一頁。
+   支援兩種寫法：單步（onclick 加 is-done）與多步（data-n＋data-k＋s1…sN）。
+   也一併重設 .optbtn 選答（is-ans）與 .rvz 揭曉（is-open）。 */
+(function () {
+  if (window.__stepNav) return; window.__stepNav = true;
+  function editing() { var r = document.documentElement; return r.classList.contains('edit-on') || r.classList.contains('plan-on') || document.body.classList.contains('overview-on'); }
+  function active() { return document.querySelector('.deck > .slide.active'); }
+  function steps(slide) { return slide ? Array.from(slide.querySelectorAll('.stepclick')) : []; }
+  function total(el) { return +el.dataset.n || 1; }
+  function done(el) { return +el.dataset.k || (el.classList.contains('is-done') ? total(el) : 0); }
+  function syncSlide(slide) {
+    var all = steps(slide), fin = all.length && all.every(function (el) { return done(el) >= total(el); });
+    if (slide.classList.contains('is-stepdone') !== !!fin) slide.classList.toggle('is-stepdone', !!fin);
+  }
+  function forward(slide) {
+    var el = steps(slide).find(function (x) { return done(x) < total(x); });
+    if (!el) return false;
+    el.click();                                   // 交給這個元件自己的 onclick（動畫、class 都照原本的寫法）
+    return true;
+  }
+  function back(slide) {
+    var el = steps(slide).reverse().find(function (x) { return done(x) > 0; });
+    if (!el) return false;
+    var k = done(el);
+    if (el.dataset.n) {
+      el.classList.remove('s' + k);
+      k -= 1;
+      if (k > 0) el.dataset.k = k; else delete el.dataset.k;
+    }
+    else k = 0;
+    if (k < total(el)) el.classList.remove('is-done');
+    syncSlide(slide);
+    return true;
+  }
+  function reset(slide) {
+    steps(slide).forEach(function (el) {
+      Array.from(el.classList).forEach(function (c) { if (/^s\d+$/.test(c)) el.classList.remove(c); });
+      if (el.classList.contains('is-done')) el.classList.remove('is-done'); delete el.dataset.k;
+    });
+    if (slide.classList.contains('is-stepdone')) slide.classList.remove('is-stepdone');
+    slide.querySelectorAll('.is-ans').forEach(function (el) { el.classList.remove('is-ans'); });
+    slide.querySelectorAll('.is-open').forEach(function (el) { el.classList.remove('is-open'); });
+  }
+  window.stepNav = { forward: forward, back: back, reset: reset };
+
+  document.addEventListener('keydown', function (e) {
+    if (editing() || e.altKey || e.ctrlKey || e.metaKey) return;
+    var s = active(); if (!s) return;
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+      if (forward(s)) { e.preventDefault(); e.stopImmediatePropagation(); }
+    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+      if (back(s)) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }
+  }, true);
+  document.addEventListener('click', function (e) {
+    if (editing()) return;
+    if (e.target.closest('a, button, input, textarea, #plan-panel, .plan-note, #edit-bar, #overview, .stepclick, .optbtn, .rvz__cover')) return;
+    var s = active(); if (!s) return;
+    var ok = e.clientX < window.innerWidth / 3 ? back(s) : forward(s);
+    if (ok) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  // 離開一頁就重設（等淡出跑完），回來時是乾淨的初始狀態。只在「active → 非 active」那一刻觸發。
+  document.querySelectorAll('.deck > .slide').forEach(function (s) {
+    new MutationObserver(function (muts) {
+      var left = muts.some(function (m) { return /(^|\s)active(\s|$)/.test(m.oldValue || '') && !s.classList.contains('active'); });
+      if (left) setTimeout(function () { if (!s.classList.contains('active')) reset(s); }, 450);
+    }).observe(s, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
   });
 })();

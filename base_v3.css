@@ -4,22 +4,38 @@
    特性（自適應版）：
    ‧ 尺寸單位 vw → 自適應 --u（= 1cqw＝舞台寬的 1%）；舞台鎖 16:9 雙向置中，
      任何螢幕都不裁切、不漂移。
-   ‧ 新配色 #379C39 / #004B24 / #FEF4E8；內嵌 SVG logo（靠 currentColor 染色）。
+   ‧ 配色依《數感實驗室_識別系統》（2026-11-01 對齊）：標準綠 #379C39、深綠 #215A39、
+     米色 #FCE8CF、字深灰 #3C3C3C；簡報輔助色 黃 #F0E900／淺綠 #8DC556／萊姆 #C3D94E。
+   ‧ 內嵌 SVG logo：預設單色（currentColor）；頁尾與 .logo-color＝彩色版（綠＋米、深灰字）。
+   ‧ 字體：中文 Noto Sans TC（最粗用 700，依 VI 標題 Bold）；英文數字 Mac 用 Avenir Next
+     （VI 指定，放大 6%＝英文比中文稍大），Windows 用 Nunito Sans（Google 免費、最接近 Avenir）。
    ‧ 內容安全框 .slide-frame；舞台外底色延伸（bleed，純 :has() CSS）。
    ‧ 內建：規劃模式（P）、總覽模式（O）、列印出 1920×1080 PDF。
    字級換算：一般 vw 範本的「Nvw」對應這裡的「calc(N*var(--u))」；16:9 螢幕下兩者等值，
    所以「內容字 ≥ 2vw」鐵則 = 「≥ calc(2*var(--u))」。check_deck.py 兩種都認得。
    ========================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Nunito+Sans:wght@400;500;600;700&display=swap');
+
+/* 英文數字字體（VI：Avenir Next，中英混排英文稍大）。Mac 內建 Avenir Next → 只套在拉丁字母／數字／標點，放大 6%；
+   Windows 沒有 Avenir Next → 這組 @font-face 不成立，自動退到 Nunito Sans（網路字型）→ 離線再退 Segoe UI。 */
+@font-face{font-family:'NL Latin';font-weight:300 400;src:local('Avenir Next Regular'),local('AvenirNext-Regular');size-adjust:106%;unicode-range:U+0000-024F,U+2000-206F,U+20A0-20CF,U+2100-214F;}
+@font-face{font-family:'NL Latin';font-weight:500;src:local('Avenir Next Medium'),local('AvenirNext-Medium');size-adjust:106%;unicode-range:U+0000-024F,U+2000-206F,U+20A0-20CF,U+2100-214F;}
+@font-face{font-family:'NL Latin';font-weight:600 900;src:local('Avenir Next Demi Bold'),local('AvenirNext-DemiBold');size-adjust:106%;unicode-range:U+0000-024F,U+2000-206F,U+20A0-20CF,U+2100-214F;}
 
 :root{
   /* 配色 */
-  --green-primary:#379C39; --green-dark:#004B24; --hi-yellow:#E8FF3A;
-  --paper:#FFFFFF; --paper-warm:#FEF4E8; --ink:#0A0A0A; --mid-gray:#686968; --label-gray:#757070;
+  --green-primary:#379C39; --green-dark:#215A39; --hi-yellow:#F0E900;
+  --paper:#FFFFFF; --paper-warm:#FCE8CF; --paper-tint:#FEF4E7; --ink:#3C3C3C; --mid-gray:#686968; --label-gray:#757070;
   --letterbox:#EAF3E7;
   --alert:#BE2026; --alert-soft:#FBEAE9;   /* 語意色：負面/避開/警示，少量用 */
-  --font-family:'Noto Sans TC',sans-serif;
+  /* 識別系統色票（VI 第 3–5 頁；第 5 頁 RGB 抄錯，以第 3 頁為準）。配色規則：
+     深綠底 → 重點用黃（凸顯）、敘述用淺綠；只凸顯一項＝一個黃、其餘淺綠。
+     米色底 → 重點用標準綠（凸顯）、敘述用萊姆；只凸顯一項＝一個標準綠、其餘萊姆。 */
+  /* 米色分兩種用法（使用者 2026-11-01 同意）：色塊、卡片用 VI 米色 --paper-warm；整頁底色用淡一半的 --paper-tint，避免整頁太重 */
+  --vi-green:#379C39; --vi-peach:#FCE8CF; --vi-ink:#3C3C3C;
+  --vi-yellow:#F0E900; --vi-light-green:#8DC556; --vi-deep:#215A39; --vi-lime:#C3D94E;
+  --font-family:'NL Latin','Nunito Sans','Noto Sans TC','Segoe UI','PingFang TC','Microsoft JhengHei',sans-serif;
 
   /* 自適應單位：1cqw = 舞台寬的 1% */
   --u: 1cqw;
@@ -47,20 +63,24 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:var(--font-family);
    ⚠ 選擇器限定 .deck 內的 active 頁 —— 總覽模式(O)的縮圖是 .deck 外的複製品，
      若不限定會誤判「有 active 章節頁」而把底色卡住（曾經的 bug）。 */
 body{background:#FFFFFF;transition:background .4s ease;}                            /* 白底內容頁 → 補白 */
-body:has(.deck .slide.active.probe-thanks){background:var(--paper-warm);}           /* 收尾米白 → 補米白 */
-body:has(.deck .slide.active.probe-flow-page){background:var(--paper-warm);}        /* 流程頁米白 → 補米白 */
+/* 整頁米白底（比照品牌簡介P，使用者 2026-11-07 定為新簡報預設）：<html class="bg-tint"> 才生效，
+   沒加 class 的舊簡報維持白底。:where() 讓特異度跟原規則一樣，下面深綠／章節／照片頁的補底色照樣優先。 */
+:where(html.bg-tint) body{background:var(--paper-tint);}
+body:has(.deck .slide.active.probe-thanks){background:var(--paper-tint);}           /* 收尾米白 → 補米白 */
+body:has(.deck .slide.active.probe-flow-page){background:var(--paper-tint);}        /* 流程頁米白 → 補米白 */
 body:has(.deck .slide.active.probe-stats),
 body:has(.deck .slide.active.probe-breather){background:var(--green-dark);}         /* 深綠呼吸頁 → 補深綠 */
 /* 章節分隔：左綠右米白，接縫沿舞台 38% 自動對齊（D = 舞台寬，seam = 50vw - 0.12D）*/
 body:has(.deck .slide.active.probe-chapter){
   background:linear-gradient(90deg,
     var(--green-primary) calc(50vw - 0.12 * min(100vw, 177.7778vh)),
-    var(--paper-warm)    calc(50vw - 0.12 * min(100vw, 177.7778vh)));
+    var(--paper-tint)    calc(50vw - 0.12 * min(100vw, 177.7778vh)));
 }
 body:has(.deck .slide.active.probe-photo){background:var(--ink);}                    /* 滿版圖封面 → 補深色 */
 
 /* ===== 鎖定 16:9 舞台：永遠等比、置中 ===== */
 .deck{position:fixed;inset:0;margin:auto;width:min(100vw,177.7778vh);aspect-ratio:16/9;container-type:inline-size;background:var(--paper);overflow:hidden;}
+:where(html.bg-tint) .deck{background:var(--paper-tint);}
 .slide{position:absolute;inset:0;width:100%;height:100%;container-type:size;padding:var(--slide-padding);display:flex;flex-direction:column;opacity:0;pointer-events:none;transition:opacity .4s ease;overflow:hidden;}
 .slide:has(.slide-frame){padding:0;}
 .slide.active{opacity:1;pointer-events:auto;z-index:1;}
@@ -75,6 +95,24 @@ body:has(.deck .slide.active.probe-photo){background:var(--ink);}               
 .page-label__bar{display:inline-block;width:calc(1.6 * var(--u));height:2px;background:var(--label-gray);}
 .brand-footer{position:absolute;bottom:calc(2 * var(--u));right:var(--edge-x);display:flex;align-items:center;z-index:5;}
 .brand-footer .brand-logo{display:block;height:calc(1.8 * var(--u));width:calc(6.4 * var(--u));color:var(--green-primary);}
+/* logo 兩種版本（VI 第 1 頁）：彩色（綠＋米色標誌、深灰字，只放白／淺色底）與單色（黑或白，靠 color 染色）。
+   頁尾預設彩色；深色底的頁（封面照、深綠收尾、深色章節）在該頁加 .logo-mono 或給 svg 加 class="logo-mono"。 */
+.logo-color, .brand-footer .brand-logo, .probe-thanks__logo{--logo-mark:transparent;--logo-green:#379C39;--logo-peach:#FCE8CF;--logo-ink:#3C3C3C;}
+/* 米色底：彩色 logo 的米色圓會融進底色 → 米色部分改白（VI 未規範此情況，使用者 2026-11-01 同意） */
+.on-peach .brand-logo, .on-peach.brand-logo, .probe-thanks__logo, .probe-chapter .brand-footer .brand-logo{--logo-peach:#FFFFFF;}
+:where(html.bg-tint) .brand-footer .brand-logo{--logo-peach:#FFFFFF;}   /* 米白底：頁尾 logo 同上；放在單色規則前，深色頁仍由下一行改單色 */
+.logo-mono, .logo-mono .brand-logo, .brand-footer .brand-logo.logo-mono,
+.probe-breather .brand-footer .brand-logo, .probe-stats .brand-footer .brand-logo, .probe-photo .brand-footer .brand-logo{--logo-mark:currentColor;--logo-green:transparent;--logo-peach:transparent;--logo-ink:currentColor;}
+/* ===== 吉祥物（decks/assets/mascots/；目錄與使用原則見 mascots.html）=====
+   平均每三頁一隻（使用者 2026-11-01 定）；一頁最多一隻、同圖不重複、不擋內容；用在章節頁、空白角落、轉場與收尾。 */
+.mascot{position:absolute;z-index:4;pointer-events:none;height:calc(14 * var(--u));width:auto;}
+.mascot--sm{height:calc(9 * var(--u));} .mascot--lg{height:calc(22 * var(--u));}
+.mascot--br{right:calc(3 * var(--u));bottom:calc(5.2 * var(--u));}      /* 右下（頁尾 logo 上方） */
+.mascot--bl{left:calc(3 * var(--u));bottom:calc(3 * var(--u));}
+.mascot--tr{right:calc(3 * var(--u));top:calc(3 * var(--u));}
+.mascot--peek{bottom:calc(-3 * var(--u));right:calc(8 * var(--u));}      /* 從下緣探頭 */
+.mascot--inline{position:static;display:inline-block;vertical-align:middle;height:1.6em;}
+.slide.active .mascot{animation:nlPop .5s cubic-bezier(.2,1.4,.4,1) both;animation-delay:.6s;}
 .hi{background-image:linear-gradient(180deg,transparent 12%,var(--hi-yellow) 12%,var(--hi-yellow) 88%,transparent 88%);padding:0 0.15em;box-decoration-break:clone;-webkit-box-decoration-break:clone;}
 /* ===== 警示語意修飾 .alert（少量、克制；原則與落地對照見 template-spec §四）=====
    掛在標準版型上換成紅語意，不另立紅版型。用既有 --alert / --alert-soft token。 */
@@ -82,7 +120,7 @@ body:has(.deck .slide.active.probe-photo){background:var(--ink);}               
 .probe-grid__card.alert .probe-grid__label{color:var(--alert);}
 .probe-rows__row.alert{border-left-color:var(--alert);background:var(--alert-soft);}
 .probe-rows__row.alert .probe-rows__tag{background:var(--alert);}
-.alert-mark{color:var(--alert);font-weight:900;}                 /* 紅 ×(U+00D7)/●/！等警示標記 */
+.alert-mark{color:var(--alert);font-weight:700;}                 /* 紅 ×(U+00D7)/●/！等警示標記 */
 .tbd{color:var(--alert);border:1px dashed var(--alert);border-radius:var(--radius-sm);padding:0 calc(0.4 * var(--u));font-weight:700;}  /* 待填佔位 */
 .nowrap,.no-orphan{white-space:nowrap;}
 .progress{position:fixed;bottom:calc(1.5 * var(--u));right:calc(2 * var(--u));font-family:var(--font-family);font-size:calc(0.8 * var(--u));color:rgba(0,0,0,0.3);z-index:100;pointer-events:none;}
@@ -243,9 +281,9 @@ body.mode-plan #plan-panel {
   border-radius:var(--radius-md);box-shadow:var(--shadow-card);
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:calc(0.8*var(--u));transition:opacity .45s ease, transform .45s ease;}
-.rvz__cover-t{font-size:calc(2.3*var(--u));font-weight:900;color:var(--green-dark);
+.rvz__cover-t{font-size:calc(2.3*var(--u));font-weight:700;color:var(--green-dark);
   text-align:center;line-height:1.45;padding:0 calc(2.4*var(--u));}
-.rvz__hint{font-size:calc(1.5*var(--u));font-weight:700;color:rgba(0,75,36,0.62);letter-spacing:0.1em;}
+.rvz__hint{font-size:calc(1.5*var(--u));font-weight:700;color:rgba(33,90,57,0.62);letter-spacing:0.1em;}
 .rvz__hint::before{content:"▶ ";}
 .rvz.is-open .rvz__cover{opacity:0;transform:scale(0.97);pointer-events:none;}
 
@@ -270,7 +308,7 @@ body.mode-plan #plan-panel {
 .optbtn{cursor:pointer;transition:background .3s ease,border-color .3s ease,opacity .3s ease,color .3s ease;}
 .is-ans .optbtn{cursor:default;}
 .is-ans .optbtn:not([data-ok]){opacity:0.3;}
-.is-ans .optbtn[data-ok]{background:var(--hi-yellow);border-color:var(--hi-yellow);color:#0A0A0A;}
+.is-ans .optbtn[data-ok]{background:var(--hi-yellow);border-color:var(--hi-yellow);color:var(--ink);}
 /* 用 visibility 佔位，揭曉時版面才不會跳 */
 .optans{visibility:hidden;opacity:0;transition:opacity .45s ease;}
 .is-ans .optans{visibility:visible;opacity:1;}
@@ -486,3 +524,53 @@ html.edit-on #edit-bar{display:flex;}
 /* ▸ hero（probe-hero）：data-grow 掛 .probe-hero__desc；階段 tier m／s（說明段字少就放大、放寬） */
 .probe-hero__desc[data-tier="m"]{font-size:calc(2.1*var(--u));max-width:80%;}
 .probe-hero__desc[data-tier="s"]{font-size:calc(2.5*var(--u));max-width:85%;line-height:1.6;}
+
+/* ===== 隱藏頁（presenter.js 按 H；<section class="slide" data-hidden>）===== */
+.progress--hidden{color:#B35A00;font-weight:700;}
+@media print{.slide[data-hidden]{display:none!important;}}
+
+/* ===== 2026-12-03 清爽模式＋設計元件（經驗來源：臺師大師培學院合作簡報、實驗教育課程構想）=====
+   用法與原則見 template-spec.md §十、slide-system.md §四 Pattern 11。 */
+
+/* 清爽模式：<html class="bg-tint clean">。拿掉左上灰色小標與大標上方綠線（使用者兩份簡報都手動拿掉）。
+   page-label__num 仍留在 DOM 裡（頁碼檢查、編輯定位照常），只是不顯示。要舊樣子就拿掉 clean。 */
+html.clean .page-label{display:none!important;}
+html.clean :is(.probe-cards__hero,.probe-grid__hero,.probe-kpi__hero,.probe-rows__hero,.probe-split__hero,.probe-spotlight__hero,.probe-steps__hero,.probe-video__hero){border-top:none!important;padding-top:0!important;}
+
+/* 螢光筆（下半段）：句子裡最該被記住的幾個字。全頁 1 處，全篇 ≤ 6 處。整段方塊底色用既有的 .hi */
+.hi-under{background:linear-gradient(transparent 55%,var(--hi-yellow) 55%);padding:0 0.12em;color:inherit;box-decoration-break:clone;-webkit-box-decoration-break:clone;}
+
+/* 柔卡：白底、大圓角、淡陰影、不加上框線。取代「米白卡＋綠色上框」當預設內容卡 */
+.card-soft{background:#fff;border-radius:calc(2 * var(--u));box-shadow:var(--shadow-card);padding:calc(2.2 * var(--u)) calc(2.6 * var(--u));min-height:0;}
+.card-soft--dark{background:var(--green-dark);color:#fff;}
+.card-soft--dark :is(b,strong,h3){color:var(--hi-yellow);}
+
+/* 圖示圓章：inline SVG（stroke=currentColor）包在淺綠圓底裡，放卡片左側或標題前 */
+.ic-badge{flex:none;display:inline-flex;align-items:center;justify-content:center;width:calc(6 * var(--u));height:calc(6 * var(--u));border-radius:50%;background:#E4F2E2;color:var(--green-dark);}
+.ic-badge svg{width:58%;height:58%;}
+.ic-badge--dark{background:var(--green-dark);color:var(--hi-yellow);}
+
+/* 編號串點：三個要點上下排、虛線串起來、最後一點深綠底收結論
+   <div class="chain"><div class="chain__pt"><div class="chain__n">1</div><div><b>標題</b><span>一句話</span></div></div>…<div class="chain__pt chain__pt--key">…</div></div> */
+.chain{display:grid;grid-auto-rows:minmax(0,1fr);gap:calc(1.4 * var(--u));min-height:0;position:relative;}
+.chain::before{content:"";position:absolute;left:calc(4.4 * var(--u));top:calc(3 * var(--u));bottom:calc(3 * var(--u));border-left:calc(0.35 * var(--u)) dashed var(--vi-light-green);}
+.chain__pt{position:relative;display:flex;align-items:center;gap:calc(1.8 * var(--u));background:#fff;border-radius:calc(1.8 * var(--u));box-shadow:var(--shadow-card);padding:calc(1.2 * var(--u)) calc(2.2 * var(--u));min-height:0;}
+.chain__pt > div:last-child{display:flex;flex-direction:column;gap:calc(0.4 * var(--u));min-width:0;}
+.chain__n{flex:none;width:calc(4.6 * var(--u));height:calc(4.6 * var(--u));border-radius:50%;background:#E4F2E2;color:var(--green-dark);font-size:calc(2.4 * var(--u));font-weight:700;display:flex;align-items:center;justify-content:center;}
+.chain__pt b{font-size:calc(2.5 * var(--u));color:var(--green-dark);line-height:1.3;}
+.chain__pt span{font-size:calc(2.1 * var(--u));color:var(--ink);line-height:1.4;}
+.chain__pt--key{background:var(--green-dark);}
+.chain__pt--key b{color:var(--hi-yellow);} .chain__pt--key span{color:#fff;}
+.chain__pt--key .chain__n{background:var(--hi-yellow);}
+
+/* 引言卡：照片＋中文大字（意譯）＋英文原文＋出處。照片用 style="background-image:url(...)" 給在 .quote-card__ph */
+.quote-card{display:grid;grid-template-columns:calc(14 * var(--u)) minmax(0,1fr);column-gap:calc(3 * var(--u));align-items:center;background:#FFF8EC;border-radius:calc(2.2 * var(--u));box-shadow:var(--shadow-card);padding:calc(2.6 * var(--u)) calc(3.2 * var(--u));}
+.quote-card__ph{width:calc(14 * var(--u));aspect-ratio:1;border-radius:50%;background-size:cover;background-position:50% 20%;background-color:#E4F2E2;border:calc(0.5 * var(--u)) solid #fff;box-shadow:var(--shadow-card);}
+.quote-card__body{display:flex;flex-direction:column;gap:calc(1 * var(--u));min-width:0;}
+.quote-card__zh{font-size:calc(3 * var(--u));font-weight:700;color:var(--ink);line-height:1.5;}
+.quote-card__en{font-size:calc(1.7 * var(--u));color:var(--mid-gray);font-style:italic;line-height:1.5;}
+.quote-card__by{font-size:calc(1.8 * var(--u));color:var(--green-dark);font-weight:700;}
+.quote-card--nophoto{grid-template-columns:minmax(0,1fr);}
+
+/* 不換行：時間軸標籤、短詞組（「研究、見習」這種斷在中間很難看的） */
+.nowrap{white-space:nowrap;}
